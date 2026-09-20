@@ -13,11 +13,11 @@ int main(int argc, char **argv) {
         auto w = WaveOrthotope(infile);
         std::cout << "File read successfully" << std::endl; // TODO--TEMPORARY
 
-        // Solve and print result
-        w.solve();  // TODO--something in here isn't working
-        std::cout << w.sim_time() << std::endl;
+        // w.display(); // For testing only
 
-        std::cout << "AAA" << std::endl;
+        // Solve and print result
+        w.solve();
+        std::cout << w.sim_time() << std::endl;
 
         w.write(outfile);
         std::cout << "Output written to " << outfile << std::endl; // TODO--TEMPORARY

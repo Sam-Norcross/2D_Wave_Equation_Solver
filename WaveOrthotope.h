@@ -1,8 +1,11 @@
 #include <iostream>
 #include <vector>
 #include <cmath>
+#include <charconv>
+#include <cstring>
 #include <fstream>
 #include <filesystem>
+#include <format>
 #include "binary_io.hpp"
 #pragma once
 
@@ -24,14 +27,19 @@ private:
         // Read in the size of each dimension and store in dims
         try_read_bytes(s, dims.data(), dims.size());
 
-        // c = try_read_bytes<decltype(c)>(s);
-        // t = try_read_bytes<decltype(t)>(s);
-
         try_read_bytes(s, &c);
         try_read_bytes(s, &t);
 
+        val_type num_cells = 1;
+        for (auto dim : dims) {
+            num_cells *= dim;
+        }
+
+        u.resize(num_cells);
+        v.resize(num_cells);
+
         try_read_bytes(s, u.data(), u.size());
-        try_read_bytes(s, v.data(), v.size());
+        try_read_bytes(s, v.data(), v.size());  // TODO--not being read correctly
 
         // TODO--TEMPORARY
         rows = dims[0];
@@ -39,26 +47,7 @@ private:
 
     }
 
-    // // Create WaveOrthotope from a stream
-    // WaveOrthotope(std::istream &&s): ndims(try_read_bytes<decltype(ndims)>(s)),
-    //                                 dims(try_read_bytes<decltype(dims)>(s)),
-    //                                 c(try_read_bytes<decltype(c)>(s)),
-    //                                 t(try_read_bytes<decltype(t)>(s)),
-    //                                 u(dims),
-    //                                 v(dims) {
-
-    //     // TODO--will probably need to initialize vectors here
-    //     // look at lines 102-110 in MountainRange.hpp
-
-    // }
-
-
-
 public:
-
-    void write(const char *filename) const {
-        // TODO
-    }
 
     // Construct WaveOrthotope as an empty 2D array 
     WaveOrthotope(auto rows, auto cols, auto damping_coefficient) : rows(rows), cols(cols), c(damping_coefficient), t(0), ndims(2) {
@@ -75,13 +64,40 @@ public:
     WaveOrthotope(const char *filename) try : WaveOrthotope(std::ifstream(filename)) {
                                         } catch (const std::ios_base::failure &e) {
                                             std::cerr << "Error: input stream error, " << e.what() << std::endl;
+                                            std::cerr << "Could not read from file." << std::endl;
                                             throw;
                                         } catch (const std::filesystem::filesystem_error &e) {
                                             std::cerr << "Error: file system error, " << e.what() << std::endl;
+                                            std::cerr << "Could not read from file." << std::endl;
                                             throw;
                                         }
 
+    // Write WaveOrthotope object to a file
+    void write(const char *filename) const {
+        auto f = std::ofstream(filename);
 
+        try {
+
+            try_write_bytes(f, &ndims);
+
+            try_write_bytes(f, dims.data(), dims.size());
+
+            try_write_bytes(f, &c);
+            try_write_bytes(f, &t);
+
+            try_write_bytes(f, u.data(), u.size());
+            try_write_bytes(f, v.data(), v.size());
+
+        } catch (const std::filesystem::filesystem_error &e) {
+            std::cerr << "Error: file system error, " << e.what() << std::endl;
+            std::cerr << "Could not write to file." << std::endl;
+            throw;
+        } catch (const std::ios_base::failure &e) {
+            std::cerr << "Error: input stream error, " << e.what() << std::endl;
+            std::cerr << "Could not write to file." << std::endl;
+            throw;
+        } 
+    }
 
 
     auto &displacement(auto i, auto j) { return u[i*cols+j]; }
@@ -137,14 +153,65 @@ public:
 
     // TODO--changed from double to void
     void solve() {
+        // Read checkpoint interval
+        val_type checkpoint_interval = 0;
+        auto INTVL = std::getenv("INTVL");
+
+        if (INTVL != nullptr) {
+            std::from_chars(INTVL, INTVL+std::strlen(INTVL), checkpoint_interval);
+        }
+
+        std::cout << "interval = " << checkpoint_interval << std::endl;
+
         double dt = 0.01;
 
         while (energy() / ((rows - 2) * (cols - 2)) >= 0.001) {   // Average energy per interior cell 
             t += dt;
             step(dt);
+
+            if (checkpoint_interval > 0 && fmod(t + 0.002, checkpoint_interval) < 0.004) {
+                auto checkpoint_filename = std::format("chk-{:07.2f}.wo", t);
+                write(checkpoint_filename.c_str());
+            }
         }
 
 
+    }
+
+    // For testing purposes
+    void display() {
+        std::cout << "ndims = " << ndims << std::endl;
+
+        std::cout << "dims = [";
+        for (auto dim : dims) {
+            std::cout << " " << dim;
+        }
+        std::cout << " ]" << std::endl;
+
+        std::cout << "c = " << c << std::endl;
+        std::cout << "t = " << t << std::endl;
+
+        std::cout << "length of u: " << u.size() << std::endl;
+        std::cout << "length of v: " << v.size() << std::endl;
+
+        std::cout << "u:\n[";
+        for (int i = 0; i < dims[0]; i++) {
+            for (int j = 0; j < dims[0]; j++) {
+                std::cout << u[index(i, j)] << " ";
+            }
+            std::cout << std::endl;
+        }
+        std::cout << "]" << std::endl;
+
+        std::cout << "v:\n[";
+        for (int i = 0; i < dims[0]; i++) {
+            for (int j = 0; j < dims[0]; j++) {
+                std::cout << v[index(i, j)] << " ";
+            }
+            std::cout << std::endl;
+        }
+        std::cout << "]" << std::endl;
+        
     }
 
 protected:
