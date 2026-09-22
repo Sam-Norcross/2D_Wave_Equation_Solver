@@ -161,8 +161,6 @@ public:
             std::from_chars(INTVL, INTVL+std::strlen(INTVL), checkpoint_interval);
         }
 
-        std::cout << "interval = " << checkpoint_interval << std::endl;
-
         double dt = 0.01;
 
         while (energy() / ((rows - 2) * (cols - 2)) >= 0.001) {   // Average energy per interior cell 
