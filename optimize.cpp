@@ -23,39 +23,35 @@ auto energy_floor(const auto& u) {
 
 
 
-auto energy(const auto& u, const auto& v) {
+auto energy(const auto& u, const auto& v, auto E_floor) {
     double E{};
     auto m = u.size(), n = u.front().size();
 
     // Dynamic
+    #pragma omp parallel for reduction(+:E)
     for (const auto& row: interior(v)) {
         for (auto v_ij: interior(row)) {
             E += std::pow(v_ij, 2) / 2;
         }
     }
 
+    if (E > E_floor) return E;
+
     // Potential
-    // for (size_t i=0; i<m; i++) {
-    //     for (size_t j=0; j<n; j++) {
-    //         if (j==0 || j==n-1 || i==m-1) continue;
-    //         E += std::pow(u[i][j]-u[i+1][j], 2) / 4;
-    //     }
-    // }
-    // for (size_t i=0; i<m; i++) {
-    //     for (size_t j=0; j<n; j++) {
-    //         if (j==n-1 || i==0 || i==m-1) continue;
-    //         E += std::pow(u[i][j]-u[i][j+1], 2) / 4;
-    //     }
-    // }
-    for (size_t i=0; i<m-1; i++) {
+    #pragma omp parallel for reduction(+:E)
+    for (size_t i=1; i<m-1; i++) {
+        E += std::pow(u[i][0]-u[i][1], 2) / 4;  // j = 0 case
+
         for (size_t j=1; j<n-1; j++) {
-            E += std::pow(u[i][j]-u[i+1][j], 2) / 4;
+            E += (std::pow(u[i][j]-u[i+1][j], 2) + std::pow(u[i][j]-u[i][j+1], 2)) / 4;
         }
     }
-    for (size_t i=1; i<m-1; i++) {
-        for (size_t j=0; j<n-1; j++) {
-            E += std::pow(u[i][j]-u[i][j+1], 2) / 4;
-        }
+
+    if (E > E_floor) return E;
+
+    #pragma omp parallel for reduction(+:E)
+    for (size_t j=1; j<n-1; j++) {
+        E += std::pow(u[0][j]-u[1][j], 2) / 4;    // i = 0 case
     }
 
     return E;
@@ -67,18 +63,18 @@ auto step(auto &u, auto &v, auto c, auto dt) {
     auto m = u.size(), n = u.front().size();
 
     // Update v
+    #pragma omp parallel for
     for (size_t i=1; i<m-1; i++) {
         for (size_t j=1; j<n-1; j++) {
-            // if (j==0 || j==n-1 || i==0 || i==m-1) continue;
             auto L = laplacian(u, i, j);
             v[i][j] = (1 - dt * c) * v[i][j] + dt * L;
         }
     }
 
     // Update u
+    #pragma omp parallel for
     for (size_t i=1; i<m-1; i++) {
         for (size_t j=1; j<n-1; j++) {
-            // if (j==0 || j==n-1 || i==0 || i==m-1) continue;
             u[i][j] += dt * v[i][j];
         }
     }
@@ -100,9 +96,12 @@ int main() {
     for (auto &row: interior(u)) std::fill(interior(row).begin(), interior(row).end(), u0);
 
     // Solve
-    while (energy(u, v) > energy_floor(u)) {
+    auto E_floor = energy_floor(u);
+    while (energy(u, v, E_floor) > E_floor) {
         step(u, v, c, dt);
         t += dt;
+
+        E_floor = energy_floor(u);
     }
 
     // Print simulation time and exit

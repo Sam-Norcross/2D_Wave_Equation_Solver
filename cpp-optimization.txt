@@ -23,8 +23,23 @@ cache at a time, reducing cache misses and speeding up the execution.
 4. Replacing -O3 with -Ofast decreased the runtime from 2.7 seconds to 2.4, which
 is not quite as dramatic as some of the other updates.
 
-5. These updates decrease the runtime from 2.4 seconds to 2 seconds. Adjusting
+5. These updates decrease the runtime from 2.4 seconds to 1 second. Adjusting
 the bounds on each loop reduces the number of iterations the loop makes, which
 naturally will take less time.
 
-6.
+6. When using 2 or 4 threads, the total execution time is roughly halved every
+time the number of threads is doubled. Beyond that, the speedup is slowly
+reduced. Beyond 8 threads, I would expect this to be because the login node
+only has 8 cores and thus can't multithread very efficiently. In general, I
+would expect that increasing the number of threads also involves adding a
+certain level of overhead, which makes the halving of the execution time
+decrease.
+
+7. Refactoring the potential energy calculation into one nested loop, followed
+by one single loop, removed ~0.03 seconds from the runtime (when the total
+runtime was 0.02 seconds). Stopping the energy calculation earlier, when
+the energy floor is reached, didn't seem to help very much.
+
+8. I was surprised that combining the updates to u and v in step() into the
+same loop made the exectution take much longer. I would expect this is because
+the program experiences more cache misses.
