@@ -1,10 +1,29 @@
 cmake_minimum_required(VERSION 3.20)
 project(wavesolve CXX)
 
+find_package(OpenMP REQUIRED)
+
 # Use C++20
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_EXTENSIONS FALSE)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
+
+
 # Build wavesolve_serial
 add_executable(wavesolve_serial wavesolve.cpp WaveOrthotope.h)
+
+# Build wavesolve_openmp
+add_executable(wavesolve_openmp wavesolve.cpp WaveOrthotope.h)
+target_link_libraries(wavesolve_openmp PRIVATE OpenMP::OpenMP_CXX)
+target_compile_options(wavesolve_openmp PRIVATE -Ofast)
+
+# Build optimize
+add_executable(optimize optimize.cpp)
+target_link_libraries(optimize PRIVATE OpenMP::OpenMP_CXX)
+target_compile_options(optimize PRIVATE -Ofast)
+
+
+
+# Note that the wavesolve binaries require both an input and an output file
+# to run correctly

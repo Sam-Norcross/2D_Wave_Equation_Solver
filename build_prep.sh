@@ -10,6 +10,12 @@ export PATH=$PATH:$PWD/wavefiles/bin	# Wavefile binary location (wavediff,  wave
 
 # Declare function to compile project--needs to be run from the 'bld' directory
 compile() {
-	cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
+	# cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
+	cmake -DCMAKE_BUILD_TYPE=release ..
 	cmake --build . --parallel
 }
+
+# USAGE:
+# This script must be run from the 'scicomp' directory
+# wavediff $wavefiles_2D/<file1> <file2>
+

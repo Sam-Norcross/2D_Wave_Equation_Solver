@@ -17,7 +17,7 @@ public:
 
 private:
     // Basic WaveOrthotope constructor
-    WaveOrthotope(auto ndims, auto dims, auto c, auto t, auto u, auto v) : ndims(ndims), dims(dims), c(c), t(t), u(u), v(v) {
+    WaveOrthotope(auto ndims, auto dims, auto c, auto t, const auto& u, const auto& v) : ndims(ndims), dims(dims), c(c), t(t), u(u), v(v) {
 
     }
 
@@ -39,9 +39,8 @@ private:
         v.resize(num_cells);
 
         try_read_bytes(s, u.data(), u.size());
-        try_read_bytes(s, v.data(), v.size());  // TODO--not being read correctly
+        try_read_bytes(s, v.data(), v.size());
 
-        // TODO--TEMPORARY
         rows = dims[0];
         cols = dims[1];
 
@@ -77,7 +76,6 @@ public:
         auto f = std::ofstream(filename);
 
         try {
-
             try_write_bytes(f, &ndims);
 
             try_write_bytes(f, dims.data(), dims.size());
@@ -109,6 +107,7 @@ public:
         double E = 0;
 
         // Dynamic energy
+        #pragma omp parallel for reduction(+:E)
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
                 E += std::pow(v[index(i, j)], 2) / 2;
@@ -116,6 +115,7 @@ public:
         }
 
         // Potential energy, y axis
+        #pragma omp parallel for reduction(+:E)
         for (int i = 0; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
                 E += std::pow(u[index(i, j)] - u[index(i + 1, j)], 2) / 4;
@@ -123,6 +123,7 @@ public:
         }
 
         // Potential energy, x axis
+        #pragma omp parallel for reduction(+:E)
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 0; j < cols - 1; j++) {
                 E += std::pow(u[index(i, j)] - u[index(i, j + 1)], 2) / 4;
@@ -136,6 +137,7 @@ public:
     void step(double dt) { // optional, to be used in solve
         double L;
 
+        #pragma omp parallel for
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
                 L = (u[index(i, j - 1)] + u[index(i, j + 1)] + u[index(i - 1, j)] + u[index(i + 1, j)]) / 2 - 2 * u[index(i, j)];
@@ -144,6 +146,7 @@ public:
             }
         }
 
+        #pragma omp parallel for
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
                 u[index(i, j)] = u[index(i, j)] + dt * v[index(i, j)];
