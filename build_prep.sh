@@ -18,4 +18,3 @@ compile() {
 # USAGE:
 # This script must be run from the 'scicomp' directory
 # wavediff $wavefiles_2D/<file1> <file2>
-

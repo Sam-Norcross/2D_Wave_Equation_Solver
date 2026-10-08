@@ -103,53 +103,85 @@ public:
 
     auto sim_time() const { return t; }
 
-    double energy() { // optional, to be used in solve
+    double energy(auto E_floor) {
         double E = 0;
+        auto num_interior_cells = ((rows - 2) * (cols - 2));
 
         // Dynamic energy
         #pragma omp parallel for reduction(+:E)
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
-                E += std::pow(v[index(i, j)], 2) / 2;
+                E += std::pow(v[i * cols + j], 2) / 2;
             }
         }
 
-        // Potential energy, y axis
+        if (E / num_interior_cells >= E_floor) return E;
+
+
+
+        // Potential energy
         #pragma omp parallel for reduction(+:E)
-        for (int i = 0; i < rows - 1; i++) {
+        for (int j = 1; j < cols - 1; j++) {    // i = 0 case
+            E += std::pow(u[j] - u[cols + j], 2) / 4;
+        }
+
+        if (E  / num_interior_cells >= E_floor) return E;
+
+        #pragma omp parallel for reduction(+:E)
+        for (int i = 1; i < rows - 1; i++) {    // j = 0 case
+            E += std::pow(u[i * cols] - u[i * cols + 1], 2) / 4;
+        }
+
+        if (E  / num_interior_cells >= E_floor) return E;
+
+        #pragma omp parallel for reduction(+:E)
+        for (int i = 1; i < rows - 1; i++) {            
             for (int j = 1; j < cols - 1; j++) {
-                E += std::pow(u[index(i, j)] - u[index(i + 1, j)], 2) / 4;
+                E += (std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) + std::pow(u[i * cols + j] - u[i * cols + j + 1], 2)) / 4;
             }
         }
 
-        // Potential energy, x axis
-        #pragma omp parallel for reduction(+:E)
-        for (int i = 1; i < rows - 1; i++) {
-            for (int j = 0; j < cols - 1; j++) {
-                E += std::pow(u[index(i, j)] - u[index(i, j + 1)], 2) / 4;
-            }
-        }
+        
+
+
+        // // Potential energy, y axis
+        // #pragma omp parallel for reduction(+:E)
+        // for (int i = 0; i < rows - 1; i++) {
+        //     for (int j = 1; j < cols - 1; j++) {
+        //         E += std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) / 4;
+        //     }
+        // }
+
+        // if (E / num_interior_cells >= E_floor) return E;
+
+        // // Potential energy, x axis
+        // #pragma omp parallel for reduction(+:E)
+        // for (int i = 1; i < rows - 1; i++) {
+        //     for (int j = 0; j < cols - 1; j++) {
+        //         E += std::pow(u[i * cols + j] - u[i * cols + j + 1], 2) / 4;
+        //     }
+        // }
         
         return E;
     }
 
     // TODO--changed from double to void
-    void step(double dt) { // optional, to be used in solve
+    void step(double dt) {
         double L;
 
         #pragma omp parallel for
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
-                L = (u[index(i, j - 1)] + u[index(i, j + 1)] + u[index(i - 1, j)] + u[index(i + 1, j)]) / 2 - 2 * u[index(i, j)];
+                L = (u[i * cols + j - 1] + u[i * cols + j + 1] + u[(i - 1) * cols + j] + u[(i + 1) * cols + j]) / 2 - 2 * u[i * cols + j];
                 
-                v[index(i, j)] = (1 - dt * c) * v[index(i, j)] + dt * L;
+                v[i * cols + j] = (1 - dt * c) * v[i * cols + j] + dt * L;
             }
         }
 
         #pragma omp parallel for
         for (int i = 1; i < rows - 1; i++) {
             for (int j = 1; j < cols - 1; j++) {
-                u[index(i, j)] = u[index(i, j)] + dt * v[index(i, j)];
+                u[i * cols + j] = u[i * cols + j] + dt * v[i * cols + j];
             }
         }
     }
@@ -166,7 +198,8 @@ public:
 
         double dt = 0.01;
 
-        while (energy() / ((rows - 2) * (cols - 2)) >= 0.001) {   // Average energy per interior cell 
+        auto avg_energy_floor = 0.001;
+        while (energy(avg_energy_floor) / ((rows - 2) * (cols - 2)) >= avg_energy_floor) {   // Average energy per interior cell 
             t += dt;
             step(dt);
 
@@ -198,7 +231,7 @@ public:
         std::cout << "u:\n[";
         for (int i = 0; i < dims[0]; i++) {
             for (int j = 0; j < dims[0]; j++) {
-                std::cout << u[index(i, j)] << " ";
+                std::cout << u[i * cols + j] << " ";
             }
             std::cout << std::endl;
         }
@@ -207,7 +240,7 @@ public:
         std::cout << "v:\n[";
         for (int i = 0; i < dims[0]; i++) {
             for (int j = 0; j < dims[0]; j++) {
-                std::cout << v[index(i, j)] << " ";
+                std::cout << v[i * cols + j] << " ";
             }
             std::cout << std::endl;
         }

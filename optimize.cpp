@@ -37,11 +37,11 @@ auto energy(const auto& u, const auto& v, auto E_floor) {
 
     if (E > E_floor) return E;
 
+
+
     // Potential
     #pragma omp parallel for reduction(+:E)
     for (size_t i=1; i<m-1; i++) {
-        E += std::pow(u[i][0]-u[i][1], 2) / 4;  // j = 0 case
-
         for (size_t j=1; j<n-1; j++) {
             E += (std::pow(u[i][j]-u[i+1][j], 2) + std::pow(u[i][j]-u[i][j+1], 2)) / 4;
         }
@@ -53,6 +53,16 @@ auto energy(const auto& u, const auto& v, auto E_floor) {
     for (size_t j=1; j<n-1; j++) {
         E += std::pow(u[0][j]-u[1][j], 2) / 4;    // i = 0 case
     }
+
+    if (E > E_floor) return E;
+
+    #pragma omp parallel for reduction(+:E)
+    for (size_t i=1; i<m-1; i++) {
+        E += std::pow(u[i][0]-u[i][1], 2) / 4;  // j = 0 case
+    }
+
+    
+
 
     return E;
 }
@@ -97,11 +107,10 @@ int main() {
 
     // Solve
     auto E_floor = energy_floor(u);
+    
     while (energy(u, v, E_floor) > E_floor) {
         step(u, v, c, dt);
         t += dt;
-
-        E_floor = energy_floor(u);
     }
 
     // Print simulation time and exit

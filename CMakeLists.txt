@@ -16,14 +16,14 @@ add_executable(wavesolve_serial wavesolve.cpp WaveOrthotope.h)
 # Build wavesolve_openmp
 add_executable(wavesolve_openmp wavesolve.cpp WaveOrthotope.h)
 target_link_libraries(wavesolve_openmp PRIVATE OpenMP::OpenMP_CXX)
-target_compile_options(wavesolve_openmp PRIVATE -Ofast)
+target_compile_options(wavesolve_openmp PRIVATE -Ofast -DNDEBUG)
 
 # Build optimize
 add_executable(optimize optimize.cpp)
 target_link_libraries(optimize PRIVATE OpenMP::OpenMP_CXX)
-target_compile_options(optimize PRIVATE -Ofast)
+target_compile_options(optimize PRIVATE -Ofast -DNDEBUG)
 
 
-
-# Note that the wavesolve binaries require both an input and an output file
-# to run correctly
+# NOTES:
+# The wavesolve binaries require both an input and an output file
+# Run "export OMP_NUM_THREADS=8" for OpenMP threading
