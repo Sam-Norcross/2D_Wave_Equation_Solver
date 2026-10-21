@@ -40,6 +40,27 @@ by one single loop, removed ~0.03 seconds from the runtime (when the total
 runtime was 0.02 seconds). Stopping the energy calculation earlier, when
 the energy floor is reached, didn't seem to help very much.
 
+Phase 5 updates:
+    - I spent a significant amount of time trying to find a way to not calculate
+    the energy after every single step. I initially planned on using Newton's
+    method (a rootfinding algorithm) to estimate where the energy would reach
+    the threshold, but I found out that the energy function isn't concave up
+    at the beginning, which would cause Newton's method to overshoot and take
+    longer. I eventually solved this by first having the loop step forward until
+    it reached the point where the energy function became concave up, then
+    applying Newton's method to skip the majority of the energy calculations,
+    and then finishing off the last steps with my original loop. This increased
+    the speed from ~0.13-0.14s to as low as 0.105s.
+
 8. I was surprised that combining the updates to u and v in step() into the
 same loop made the exectution take much longer. I would expect this is because
 the program experiences more cache misses.
+
+Phase 5 updates:
+    - I was surprised to find that the energy function doesn't fall off,
+    exponentially which significantly complicated some of the optimizations I
+    had planned. I was eventually able to work around this, but it required much
+    more creativity than I had initially expected.
+
+
+2:20
