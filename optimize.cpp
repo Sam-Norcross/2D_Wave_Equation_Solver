@@ -71,8 +71,21 @@ auto energy(const auto& u, const auto& v) {
     double E{};
     auto m = u.size(), n = u.front().size();
     
+    // This loop only calculate the energy over a quarter of the grid, which works, but is slower
+    // m /= 2;
+    // n /= 2;
 
-    // Dynamic
+    // // Dynamic
+    // #pragma omp parallel for reduction(+:E)
+    // for (size_t i = 1; i < m - 1; i++) {
+    //     for (size_t j = 1; j < n - 1; j++) {
+    //         E += std::pow(v[i][j], 2) * 2;
+    //     }
+    // }
+
+
+
+    // // Dynamic
     #pragma omp parallel for reduction(+:E)
     for (const auto& row: interior(v)) {
         for (auto v_ij: interior(row)) {
@@ -98,7 +111,6 @@ auto energy(const auto& u, const auto& v) {
         E += std::pow(u[i][0]-u[i][1], 2) / 4;  // j = 0 case
     }
 
-    
 
 
     return E;
@@ -108,6 +120,21 @@ auto energy(const auto& u, const auto& v) {
 
 auto step(auto &u, auto &v, auto c, auto dt) {
     auto m = u.size(), n = u.front().size();
+
+    // This loop works and reduces the number of loop iterations, but is slower
+    // // Update v
+    // #pragma omp parallel for
+    // for (size_t i = 1; i < m / 2; i++) {
+    //     for (size_t j = 1; j < n / 2; j++) {
+    //         auto L = laplacian(u, i, j);
+    //         auto val = (1 - dt * c) * v[i][j] + dt * L;
+            
+    //         v[i][j] = val;
+    //         v[m - i - 1][j] = val;
+    //         v[i][n - j - 1] = val;
+    //         v[m - i - 1][n - j - 1] = val;
+    //     }
+    // }
 
     // Update v
     #pragma omp parallel for

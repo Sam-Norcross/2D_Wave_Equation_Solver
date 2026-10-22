@@ -37,7 +37,7 @@ decrease.
 
 7. Refactoring the potential energy calculation into one nested loop, followed
 by one single loop, removed ~0.03 seconds from the runtime (when the total
-runtime was 0.02 seconds). Stopping the energy calculation earlier, when
+runtime was 0.2 seconds). Stopping the energy calculation earlier, when
 the energy floor is reached, didn't seem to help very much.
 
 Phase 5 updates:
@@ -51,6 +51,13 @@ Phase 5 updates:
     applying Newton's method to skip the majority of the energy calculations,
     and then finishing off the last steps with my original loop. This increased
     the speed from ~0.13-0.14s to as low as 0.105s.
+    - I tried to only calculate the energy over one quarter of the grid, but
+    this actually slowed the program down by around 0.04s (from ~0.11s to
+    ~0.15s).
+    - I also tried to only calculate step() over one quarter of the grid, but
+    this also slowed the execution time to around 0.28s-0.3s. I would expect that
+    this is because the u and v vectors are not being read in from memory as
+    efficiently, resulting in more cache misses.
 
 8. I was surprised that combining the updates to u and v in step() into the
 same loop made the exectution take much longer. I would expect this is because
@@ -61,6 +68,9 @@ Phase 5 updates:
     exponentially which significantly complicated some of the optimizations I
     had planned. I was eventually able to work around this, but it required much
     more creativity than I had initially expected.
-
-
-2:20
+    - I was very surprised that only calculating the energy over a quarter of the
+    grid made the program run slower, as I expected it to significantly increase
+    speed.
+        - I was also surprised to see similar results with step(), but it seems a
+        little more apparent in step() that the memory might be used less efficiently
+        if only using a quarter of the grid.
