@@ -38,7 +38,6 @@ auto energy(const auto& u, const auto& v, auto E_floor) {
     if (E > E_floor) return E;
 
 
-
     // Potential
     #pragma omp parallel for reduction(+:E)
     for (size_t i=1; i<m-1; i++) {
