@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(wavesolve CXX)
 
 find_package(OpenMP REQUIRED)
+find_package(Threads REQUIRED)
 
 # Use C++20
 set(CMAKE_CXX_STANDARD 20)
@@ -17,6 +18,13 @@ add_executable(wavesolve_serial wavesolve.cpp WaveOrthotope.h)
 add_executable(wavesolve_openmp wavesolve.cpp WaveOrthotope.h)
 target_link_libraries(wavesolve_openmp PRIVATE OpenMP::OpenMP_CXX)
 target_compile_options(wavesolve_openmp PRIVATE -Ofast -DNDEBUG)
+
+# Build wavesolve_threaded
+add_executable(wavesolve_thread wavesolve_thread.cpp WaveOrthotope_thread.h)
+target_link_libraries(wavesolve_thread PRIVATE OpenMP::OpenMP_CXX)
+target_link_libraries(wavesolve_thread PRIVATE Threads::Threads)
+target_compile_options(wavesolve_thread PRIVATE -Ofast -DNDEBUG -pthread)
+
 
 # Build optimize
 add_executable(optimize optimize.cpp)

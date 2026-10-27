@@ -9,6 +9,31 @@
 #include "binary_io.hpp"
 #pragma once
 
+// Utility functions for use in this and other WaveOrthotope-derived classes
+namespace wo {
+
+    // Divides a grid of size "size" into "threads" chunks. Returns the start and end indices for the "division-th" subdivision
+    // "division" starts at 0
+    auto divide_cells(auto size, auto threads, auto division) {
+        auto width = size / threads;
+        auto extra_cells = size % threads;
+
+        auto first_ind = -1;
+        auto last_ind = -1;
+
+        if (division < extra_cells) {
+            first_ind = (width + 1) * division;
+            last_ind = first_ind + width;
+        }
+        else {
+            first_ind = (width + 1) * extra_cells + width * (division - extra_cells);
+            last_ind = first_ind + width - 1;   // "- 1" ensures that last_ind itself is a valid index in the array chunk
+        }
+
+        return std::array{first_ind, last_ind}; // This range is inclusive: [first_ind, last_ind]
+    }
+}
+
 class WaveOrthotope {
 public:
     using size_type = size_t;
@@ -103,7 +128,7 @@ public:
 
     auto sim_time() const { return t; }
 
-    double energy(auto E_floor) {
+    virtual double energy(val_type E_floor) {
         double E = 0;
         auto num_interior_cells = ((rows - 2) * (cols - 2));
 
@@ -166,7 +191,7 @@ public:
     }
 
     // TODO--changed from double to void
-    void step(double dt) {
+    virtual void step(double dt) {
         double L;
 
         #pragma omp parallel for
