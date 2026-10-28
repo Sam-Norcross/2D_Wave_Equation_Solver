@@ -37,6 +37,7 @@ private:
     std::vector<std::jthread> energy_threads, step_threads;
     val_type iter_dt;
     std::atomic<val_type> energy_add;
+    val_type energy_floor;
 
 public:
     WaveOrthotope_thread(auto &&...args) : WaveOrthotope(args...),
@@ -73,43 +74,34 @@ public:
                 val_type E = 0;
 
                 // Dynamic energy
-                for (int i = first; i <= last; i++) {
-                    for (int j = 1; j < cols - 1; j++) {
-                        E += std::pow(v[i * cols + j], 2) / 2;
+                if (energy_add <= energy_floor) {
+                    for (int i = first; i <= last; i++) {
+                        for (int j = 1; j < cols - 1; j++) {
+                            E += std::pow(v[i * cols + j], 2) / 2;
+                        }
+                    }
+                }
+                
+                if (energy_add + E <= energy_floor) {
+                    auto first_potential = first;   // This prevents the y-axis loop from overlapping ranges with other threads
+                    if (id == 0) {
+                        first_potential = 0;
+                    }
+
+                    // Potential energy, y axis
+                    for (int i = first_potential; i <= last; i++) {
+                        for (int j = 1; j < cols - 1; j++) {
+                            E += std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) / 4;
+                        }
                     }
                 }
 
-                // // Potential energy
-                // for (int j = first; j <= last; j++) {    // i = 0 case
-                //     E += std::pow(u[j] - u[cols + j], 2) / 4;
-                // }
-
-                // for (int i = first; i <= last; i++) {    // j = 0 case
-                //     E += std::pow(u[i * cols] - u[i * cols + 1], 2) / 4;
-                // }
-
-                // for (int i = first; i <= last; i++) {            
-                //     for (int j = 1; j < cols - 1; j++) {
-                //         E += (std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) + std::pow(u[i * cols + j] - u[i * cols + j + 1], 2)) / 4;
-                //     }
-                // }
-
-                auto first_potential = first;   // This prevents the y-axis loop from overlapping ranges with other threads
-                if (id == 0) {
-                    first_potential = 0;
-                }
-
-                // Potential energy, y axis
-                for (int i = first_potential; i <= last; i++) {
-                    for (int j = 1; j < cols - 1; j++) {
-                        E += std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) / 4;
-                    }
-                }
-
-                // Potential energy, x axis
-                for (int i = first; i <= last; i++) {
-                    for (int j = 0; j < cols - 1; j++) {
-                        E += std::pow(u[i * cols + j] - u[i * cols + j + 1], 2) / 4;
+                if (energy_add < energy_floor) {
+                    // Potential energy, x axis
+                    for (int i = first; i <= last; i++) {
+                        for (int j = 0; j < cols - 1; j++) {
+                            E += std::pow(u[i * cols + j] - u[i * cols + j + 1], 2) / 4;
+                        }
                     }
                 }
 
@@ -170,102 +162,9 @@ public:
         step_barrier.arrive_and_wait();
     }
 
-    // double energy(auto E_floor) {
-    //     double E = 0;
-    //     auto num_interior_cells = ((rows - 2) * (cols - 2));
-
-    //     // Dynamic energy
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int i = 1; i < rows - 1; i++) {
-    //         for (int j = 1; j < cols - 1; j++) {
-    //             E += std::pow(v[i * cols + j], 2) / 2;
-    //         }
-    //     }
-
-    //     if (E / num_interior_cells >= E_floor) return E;
-
-
-
-    //     // Potential energy
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int j = 1; j < cols - 1; j++) {    // i = 0 case
-    //         E += std::pow(u[j] - u[cols + j], 2) / 4;
-    //     }
-
-    //     if (E  / num_interior_cells >= E_floor) return E;
-
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int i = 1; i < rows - 1; i++) {    // j = 0 case
-    //         E += std::pow(u[i * cols] - u[i * cols + 1], 2) / 4;
-    //     }
-
-    //     if (E  / num_interior_cells >= E_floor) return E;
-
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int i = 1; i < rows - 1; i++) {            
-    //         for (int j = 1; j < cols - 1; j++) {
-    //             E += (std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) + std::pow(u[i * cols + j] - u[i * cols + j + 1], 2)) / 4;
-    //         }
-    //     }
-
-        
-
-
-    //     // // Potential energy, y axis
-    //     // #pragma omp parallel for reduction(+:E)
-    //     // for (int i = 0; i < rows - 1; i++) {
-    //     //     for (int j = 1; j < cols - 1; j++) {
-    //     //         E += std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) / 4;
-    //     //     }
-    //     // }
-
-    //     // if (E / num_interior_cells >= E_floor) return E;
-
-    //     // // Potential energy, x axis
-    //     // #pragma omp parallel for reduction(+:E)
-    //     // for (int i = 1; i < rows - 1; i++) {
-    //     //     for (int j = 0; j < cols - 1; j++) {
-    //     //         E += std::pow(u[i * cols + j] - u[i * cols + j + 1], 2) / 4;
-    //     //     }
-    //     // }
-        
-    //     return E;
-    // }
-
-    // double energy() {
-    //     double E = 0;
-
-    //     // Dynamic energy
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int i = 1; i < rows - 1; i++) {
-    //         for (int j = 1; j < cols - 1; j++) {
-    //             E += std::pow(v[i * cols + j], 2) / 2;
-    //         }
-    //     }
-
-    //     // Potential energy
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int j = 1; j < cols - 1; j++) {    // i = 0 case
-    //         E += std::pow(u[j] - u[cols + j], 2) / 4;
-    //     }
-
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int i = 1; i < rows - 1; i++) {    // j = 0 case
-    //         E += std::pow(u[i * cols] - u[i * cols + 1], 2) / 4;
-    //     }
-
-    //     #pragma omp parallel for reduction(+:E)
-    //     for (int i = 1; i < rows - 1; i++) {            
-    //         for (int j = 1; j < cols - 1; j++) {
-    //             E += (std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) + std::pow(u[i * cols + j] - u[i * cols + j + 1], 2)) / 4;
-    //         }
-    //     }
-
-    //     return E;
-    // }
-
     double energy(val_type E_floor) override {
         energy_add = 0;
+        energy_floor = E_floor * ((rows - 2) * (cols - 2));
 
         energy_barrier.arrive_and_wait();
 
@@ -274,33 +173,8 @@ public:
         return energy_add;
     }
 
-    // void step(double dt) {
-    //     double L;
-
-    //     #pragma omp parallel for
-    //     for (int i = 1; i < rows - 1; i++) {
-    //         for (int j = 1; j < cols - 1; j++) {
-    //             L = (u[i * cols + j - 1] + u[i * cols + j + 1] + u[(i - 1) * cols + j] + u[(i + 1) * cols + j]) / 2 - 2 * u[i * cols + j];
-                
-    //             v[i * cols + j] = (1 - dt * c) * v[i * cols + j] + dt * L;
-    //         }
-    //     }
-
-    //     #pragma omp parallel for
-    //     for (int i = 1; i < rows - 1; i++) {
-    //         for (int j = 1; j < cols - 1; j++) {
-    //             u[i * cols + j] = u[i * cols + j] + dt * v[i * cols + j];
-    //         }
-    //     }
-    // }
 
     void step(double dt) override {
-
-        // std::cout << "\n\nstep()" << std::endl;
-        // std::cout << t << std::endl;
-        // std::cout << rows << std::endl;
-        // display();
-        // std::cout << std::endl << std::endl;
 
         iter_dt = dt;
 
@@ -312,32 +186,4 @@ public:
 
     }
 
-    // void solve() {
-    //     // Read checkpoint interval
-    //     val_type checkpoint_interval = 0;
-    //     auto INTVL = std::getenv("INTVL");
-
-    //     if (INTVL != nullptr) {
-    //         std::from_chars(INTVL, INTVL+std::strlen(INTVL), checkpoint_interval);
-    //     }
-
-    //     double dt = 0.01;
-
-    //     auto avg_energy_floor = 0.001;
-
-    //     while (energy(avg_energy_floor) / ((rows - 2) * (cols - 2)) >= avg_energy_floor) {   // Average energy per interior cell
-
-    //         std::cout << "ENERGY: " << energy(avg_energy_floor) << std::endl;
-
-    //         t += dt;
-    //         step(dt);
-
-    //         if (checkpoint_interval > 0 && fmod(t + 0.002, checkpoint_interval) < 0.004) {
-    //             auto checkpoint_filename = std::format("chk-{:07.2f}.wo", t);
-    //             write(checkpoint_filename.c_str());
-    //         }
-    //     }
-
-
-    // }
 };
