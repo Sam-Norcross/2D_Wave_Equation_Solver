@@ -224,7 +224,7 @@ public:
         double dt = 0.01;
 
         auto avg_energy_floor = 0.001;
-        while (energy(avg_energy_floor) / ((rows - 2) * (cols - 2)) >= avg_energy_floor) {   // Average energy per interior cell 
+        while (energy(avg_energy_floor) / ((rows - 2) * (cols - 2)) >= avg_energy_floor) {   // Average energy per interior cell
             t += dt;
             step(dt);
 

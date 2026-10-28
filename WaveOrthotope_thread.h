@@ -41,12 +41,12 @@ private:
 public:
     WaveOrthotope_thread(auto &&...args) : WaveOrthotope(args...),
         continue_iter{true},
-        iter_dt(0.01),
+        // iter_dt(0.01),
 
         nthreads{[]{
             size_type num_threads = 1;
             auto nthreads_str = std::getenv("SOLVER_NUM_THREADS");
-            if (nthreads_str != nullptr) std::from_chars(nthreads_str, nthreads_str+std::strlen(nthreads_str), num_threads);
+            if (nthreads_str != nullptr) std::from_chars(nthreads_str, nthreads_str+std::strlen(nthreads_str), num_threads);            
             return num_threads;
         }()},
 
@@ -62,12 +62,17 @@ public:
 
                 // Divide the grid among different threads to divide work
                 auto [first, last] = wo::divide_cells(rows, nthreads, id);
+
+                // std::cout << "AAA: " << first << ", " << last << std::endl;
+
                 if (id == 0) {
                     first = 1;  // Exclude the 0 index  //TODO--handle this in divide_cells?
                 }
                 if (id == nthreads - 1) {
                     last -= 1;
                 }
+
+                // std::cout << "BBB: " << first << ", " << last << std::endl;
 
 
 
@@ -81,18 +86,32 @@ public:
                     }
                 }
 
-                // Potential energy
-                for (int j = first; j <= last; j++) {    // i = 0 case
-                    E += std::pow(u[j] - u[cols + j], 2) / 4;
-                }
+                // // Potential energy
+                // for (int j = first; j <= last; j++) {    // i = 0 case
+                //     E += std::pow(u[j] - u[cols + j], 2) / 4;
+                // }
 
-                for (int i = first; i <= last; i++) {    // j = 0 case
-                    E += std::pow(u[i * cols] - u[i * cols + 1], 2) / 4;
-                }
+                // for (int i = first; i <= last; i++) {    // j = 0 case
+                //     E += std::pow(u[i * cols] - u[i * cols + 1], 2) / 4;
+                // }
 
-                for (int i = first; i <= last; i++) {            
+                // for (int i = first; i <= last; i++) {            
+                //     for (int j = 1; j < cols - 1; j++) {
+                //         E += (std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) + std::pow(u[i * cols + j] - u[i * cols + j + 1], 2)) / 4;
+                //     }
+                // }
+
+                // Potential energy, y axis
+                for (int i = first - 1; i <= last; i++) {
                     for (int j = 1; j < cols - 1; j++) {
-                        E += (std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) + std::pow(u[i * cols + j] - u[i * cols + j + 1], 2)) / 4;
+                        E += std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) / 4;
+                    }
+                }
+
+                // Potential energy, x axis
+                for (int i = first; i <= last; i++) {
+                    for (int j = 0; j < cols - 1; j++) {
+                        E += std::pow(u[i * cols + j] - u[i * cols + j + 1], 2) / 4;
                     }
                 }
 
@@ -125,7 +144,7 @@ public:
                 // step() algorithm
                 val_type L;
                 for (int i = first; i <= last; i++) {
-                    for (int j = first; j < last; j++) {
+                    for (int j = 1; j < cols - 1; j++) {
                         L = (u[i * cols + j - 1] + u[i * cols + j + 1] + u[(i - 1) * cols + j] + u[(i + 1) * cols + j]) / 2 - 2 * u[i * cols + j];
                         v[i * cols + j] = (1 - iter_dt * c) * v[i * cols + j] + iter_dt * L;
                     }
@@ -134,7 +153,7 @@ public:
                 step_barrier.arrive_and_wait(); // Wait for v to be fully updated before continuing
 
                 for (int i = first; i <= last; i++) {
-                    for (int j = first; j <= last; j++) {
+                    for (int j = 1; j < cols - 1; j++) {
                         u[i * cols + j] = u[i * cols + j] + iter_dt * v[i * cols + j];
                     }
                 }
@@ -279,12 +298,13 @@ public:
 
     void step(double dt) override {
 
-        std::cout << "\n\nstep()" << std::endl;
+        // std::cout << "\n\nstep()" << std::endl;
         // std::cout << t << std::endl;
         // std::cout << rows << std::endl;
-        display();
+        // display();
+        // std::cout << std::endl << std::endl;
 
-        dt = iter_dt;
+        iter_dt = dt;
 
         step_barrier.arrive_and_wait();
 
