@@ -225,6 +225,34 @@ public:
 
         auto avg_energy_floor = 0.001;
         while (energy(avg_energy_floor) / ((rows - 2) * (cols - 2)) >= avg_energy_floor) {   // Average energy per interior cell
+            
+            // std::cout << "ENERGY: " << energy(avg_energy_floor) << std::endl;   // Issue is with energy()--u and v are being updated correctly
+            // std::cout << "u[4][4]: " << u[4 * cols + 4] << std::endl;
+
+            // thread
+            // ENERGY: 0.096
+            // ENERGY: 0.095523
+            // ENERGY: 0.0950484
+            // ENERGY: 0.0945761
+            // ENERGY: 0.0941063
+            // Changes w/ thread number (this was 1)
+
+            // omp
+            // ENERGY: 0.096
+            // ENERGY: 0.0955206
+            // ENERGY: 0.0950388
+            // ENERGY: 0.0945547
+            // ENERGY: 0.0940684
+
+
+            // thread (n = 1)
+            // u[4][4]: 0
+            // u[4][4]: 0.000546353
+            // u[4][4]: 0.00109134
+            // u[4][4]: 0.00163497
+            // u[4][4]: 0.00217723
+
+            
             t += dt;
             step(dt);
 

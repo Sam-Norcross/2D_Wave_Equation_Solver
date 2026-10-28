@@ -41,7 +41,6 @@ private:
 public:
     WaveOrthotope_thread(auto &&...args) : WaveOrthotope(args...),
         continue_iter{true},
-        // iter_dt(0.01),
 
         nthreads{[]{
             size_type num_threads = 1;
@@ -63,18 +62,12 @@ public:
                 // Divide the grid among different threads to divide work
                 auto [first, last] = wo::divide_cells(rows, nthreads, id);
 
-                // std::cout << "AAA: " << first << ", " << last << std::endl;
-
                 if (id == 0) {
-                    first = 1;  // Exclude the 0 index  //TODO--handle this in divide_cells?
+                    first = 1;  // Exclude the 0 index
                 }
                 if (id == nthreads - 1) {
                     last -= 1;
                 }
-
-                // std::cout << "BBB: " << first << ", " << last << std::endl;
-
-
 
                 // energy() algorithm
                 val_type E = 0;
@@ -101,8 +94,13 @@ public:
                 //     }
                 // }
 
+                auto first_potential = first;   // This prevents the y-axis loop from overlapping ranges with other threads
+                if (id == 0) {
+                    first_potential = 0;
+                }
+
                 // Potential energy, y axis
-                for (int i = first - 1; i <= last; i++) {
+                for (int i = first_potential; i <= last; i++) {
                     for (int j = 1; j < cols - 1; j++) {
                         E += std::pow(u[i * cols + j] - u[(i + 1) * cols + j], 2) / 4;
                     }
@@ -133,7 +131,7 @@ public:
                 // Divide the grid among different threads to divide work
                 auto [first, last] = wo::divide_cells(rows, nthreads, id);
                 if (id == 0) {
-                    first = 1;  // Exclude the 0 index  //TODO--handle this in divide_cells?
+                    first = 1;  // Exclude the 0 index
                 }
                 if (id == nthreads - 1) {
                     last -= 1;
