@@ -41,10 +41,10 @@ public:
 
 
 private:
-    // Basic WaveOrthotope constructor
-    WaveOrthotope(auto ndims, auto dims, auto c, auto t, const auto& u, const auto& v) : ndims(ndims), dims(dims), c(c), t(t), u(u), v(v) {
+    // // Basic WaveOrthotope constructor
+    // WaveOrthotope(auto ndims, auto dims, auto c, auto t, const auto& u, const auto& v) : ndims(ndims), dims(dims), c(c), t(t), u(u), v(v) {
 
-    }
+    // }
 
     // Create WaveOrthotope from a stream
     WaveOrthotope(std::istream &&s): ndims(try_read_bytes<decltype(ndims)>(s)), dims(ndims) {
@@ -281,6 +281,16 @@ protected:
     val_type c;           // damping coefficient    // TODO--was const
     val_type t;                 // simulation time
     std::vector<val_type> u, v; // displacement and velocity; size is rows*cols
+
+    // Basic WaveOrthotope constructor--TODO--was private
+    WaveOrthotope(auto ndims, auto dims, auto c, auto t, const auto& u, const auto& v) : ndims(ndims), dims(dims), c(c), t(t), u(u), v(v) {
+
+    }
+
+    WaveOrthotope(size_type ndims) : ndims(ndims) {
+
+    }
+
 
 private:
     int index(int i, int j) {

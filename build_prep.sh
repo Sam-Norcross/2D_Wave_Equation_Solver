@@ -2,6 +2,10 @@
 module load cmake
 module load gcc/14.1
 
+# MPI libraries
+module load openmpi/5.0
+module load mpl
+
 # Add shortcut to wavefile paths
 wavefile_path=$PWD/wavefiles	# Wavefile location
 wavefiles_2D=$PWD/wavefiles/2D      # 2D wavefile location
