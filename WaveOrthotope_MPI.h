@@ -38,6 +38,8 @@ private:
     static mpl::communicator comm_world;
     static const int comm_rank;
     static const int comm_size;
+    size_type header_size;
+    size_type total_cells;
 
     auto cell_range() const {
         // return wo::divide_cells(rows, comm_size, comm_rank);
@@ -55,7 +57,7 @@ private:
 
     // WaveOrthotope(auto ndims, auto dims, auto c, auto t, const auto& u, const auto& v)
     WaveOrthotope_MPI(mpl::file &&f) : WaveOrthotope(read_at_all<decltype(ndims)>(f, 0)) {
-        auto offset = sizeof(ndims);;
+        auto offset = sizeof(ndims);
 
         // Read dims, a vector of length ndims containing the dimensions of the grid
         dims.resize(ndims);
@@ -71,9 +73,11 @@ private:
         t = read_at_all<decltype(t)>(f, offset);
         offset += sizeof(t);
 
+        header_size = offset;
+
 
         // Calculate total number of cells in the grid
-        auto total_cells = 1;
+        total_cells = 1;
         for (auto dim : dims) {
             total_cells *= dim;
         }
@@ -151,14 +155,21 @@ public:
         // Write header
         f.write_all(ndims);
         auto layout_dims = mpl::vector_layout<size_type>(ndims);
-        f.write_at_all(sizeof(ndims), dims.data(), layout_dims);
+        f.write_all(dims.data(), layout_dims);
         f.write_all(c);
         f.write_all(t);
 
         // Write u and v
+        auto [first, last] = cell_range();
+        auto num_cells = last - first;
 
+        // Read u
+        auto layout_grid = mpl::vector_layout<val_type>(num_cells);
+        f.write_at(header_size, u.data(), layout_grid);
 
-        std::cout << "ADD CODE TO WRITE TO FILE HERE!" << std::endl;
+        // Read v
+        f.write_at(header_size + sizeof(val_type) * total_cells, v.data(), layout_grid);
+
     }
 
     double energy(val_type E_floor) override {

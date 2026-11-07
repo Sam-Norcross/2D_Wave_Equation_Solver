@@ -13,8 +13,8 @@ int main(int argc, char **argv) {
         auto w = WaveOrthotope_MPI(infile);
         std::cout << "File read successfully" << std::endl; // TODO--TEMPORARY
 
-        w.display(); // For testing only
-
+        // w.display(); // For testing only
+        
         // Solve and print result
         w.solve();
         std::cout << w.sim_time() << std::endl;
