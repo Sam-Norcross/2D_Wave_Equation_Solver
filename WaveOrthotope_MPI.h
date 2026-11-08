@@ -84,11 +84,13 @@ private:
 
         auto [first, last] = cell_range();
 
-        // Moved to inside cell_range()
-        // // TODO--check that this works with multiple processes
-        // // i * cols + j
-        // first *= cols;
-        // last = (last + 1) * cols;
+        // Add offset for halos
+        if (first > 0) {
+            first -= cols;
+        }
+        if (last < rows * cols) {
+            last += cols;
+        }
 
         // Number of cells in the grid section that is being read into u and v
         auto num_cells = last - first;
@@ -167,15 +169,21 @@ public:
         auto [first, last] = cell_range();
         auto num_cells = last - first;  // Already adjusted to include the column sizes
         auto cell_offset = first * sizeof(val_type);
+        
+        // Account for halos
+        auto halo_offset = 0;
+        if (first > 0) {
+            halo_offset += cols;
+        }
 
         // std::cout << "WRITE: " << first << ", " << last << "--START: " << header_size + cell_offset << " SIZE: " << num_cells * sizeof(val_type) << " u.size(): " << u.size() << std::endl;
 
         // Read u
         auto layout_grid = mpl::vector_layout<val_type>(num_cells);
-        f.write_at(header_size + cell_offset, u.data(), layout_grid);
+        f.write_at(header_size + cell_offset, u.data() + halo_offset, layout_grid);
 
         // Read v
-        f.write_at(header_size + sizeof(val_type) * total_cells + cell_offset, v.data(), layout_grid);
+        f.write_at(header_size + sizeof(val_type) * total_cells + cell_offset, v.data() + halo_offset, layout_grid);
 
     }
 
