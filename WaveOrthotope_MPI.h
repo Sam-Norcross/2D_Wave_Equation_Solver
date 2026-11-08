@@ -92,6 +92,9 @@ private:
 
         // Number of cells in the grid section that is being read into u and v
         auto num_cells = last - first;
+        auto cell_offset = first * sizeof(val_type);
+        offset += cell_offset;
+
 
         u.resize(num_cells);
         v.resize(num_cells);
@@ -107,6 +110,7 @@ private:
         auto layout_grid = mpl::vector_layout<val_type>(num_cells);
         f.read_at(offset, u.data(), layout_grid);
         offset += sizeof(val_type) * total_cells;
+
 
         // Read v
         f.read_at(offset, v.data(), layout_grid);
@@ -161,14 +165,17 @@ public:
 
         // Write u and v
         auto [first, last] = cell_range();
-        auto num_cells = last - first;
+        auto num_cells = last - first;  // Already adjusted to include the column sizes
+        auto cell_offset = first * sizeof(val_type);
+
+        // std::cout << "WRITE: " << first << ", " << last << "--START: " << header_size + cell_offset << " SIZE: " << num_cells * sizeof(val_type) << " u.size(): " << u.size() << std::endl;
 
         // Read u
         auto layout_grid = mpl::vector_layout<val_type>(num_cells);
-        f.write_at(header_size, u.data(), layout_grid);
+        f.write_at(header_size + cell_offset, u.data(), layout_grid);
 
         // Read v
-        f.write_at(header_size + sizeof(val_type) * total_cells, v.data(), layout_grid);
+        f.write_at(header_size + sizeof(val_type) * total_cells + cell_offset, v.data(), layout_grid);
 
     }
 
