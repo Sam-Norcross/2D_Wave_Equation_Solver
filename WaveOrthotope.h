@@ -97,7 +97,7 @@ public:
                                         }
 
     // Write WaveOrthotope object to a file
-    void write(const char *filename) const {
+    virtual void write(const char *filename) const {
         auto f = std::ofstream(filename);
 
         try {
