@@ -26,13 +26,13 @@ target_link_libraries(wavesolve_thread PRIVATE OpenMP::OpenMP_CXX)
 target_link_libraries(wavesolve_thread PRIVATE Threads::Threads)
 target_compile_options(wavesolve_thread PRIVATE -Ofast -DNDEBUG -pthread)
 
-# Build wavesolve_MPI
+# Build wavesolve_mpi
 if(MPI_CXX_FOUND)
     find_package(mpl REQUIRED)
-    add_executable(wavesolve_MPI wavesolve_MPI.cpp WaveOrthotope_MPI.h)
-    target_link_libraries(wavesolve_MPI PRIVATE MPI::MPI_CXX)
-    target_link_libraries(wavesolve_MPI PRIVATE mpl::mpl) # if you're using MPL
-    target_compile_options(wavesolve_MPI PRIVATE -Ofast -DNDEBUG -pthread)
+    add_executable(wavesolve_mpi wavesolve_MPI.cpp WaveOrthotope_MPI.h)
+    target_link_libraries(wavesolve_mpi PRIVATE MPI::MPI_CXX)
+    target_link_libraries(wavesolve_mpi PRIVATE mpl::mpl) # if you're using MPL
+    target_compile_options(wavesolve_mpi PRIVATE -Ofast -DNDEBUG -pthread)
 endif()
 
 # Build optimize

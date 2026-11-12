@@ -1,12 +1,3 @@
-// #include <iostream>
-// #include <vector>
-// #include <cmath>
-// #include <charconv>
-// #include <cstring>
-// #include <fstream>
-// #include <filesystem>
-// #include <format>
-// #include "binary_io.hpp"
 #include <mpl/mpl.hpp>
 #include "WaveOrthotope.h"
 #pragma once
@@ -27,29 +18,19 @@ namespace {
 
 class WaveOrthotope_MPI : public WaveOrthotope {
 private:
-    // bool continue_iter;
-    // const size_type nthreads;
-    // std::barrier<> energy_barrier, step_barrier;
-    // std::vector<std::jthread> energy_threads, step_threads;
-    // val_type iter_dt;
-    // std::atomic<val_type> energy_add;
-    // val_type energy_floor;
-
     static mpl::communicator comm_world;
     static const int comm_rank;
     static const int comm_size;
     size_type header_size;
     size_type total_cells;
 
+    size_type first_raw;
+    size_type last_raw;
+    size_type first_ind;
+    size_type last_ind;
+
     auto cell_range() const {
-        // return wo::divide_cells(rows, comm_size, comm_rank);
-
         auto [first, last] = wo::divide_cells(rows, comm_size, comm_rank);
-
-        // // i * cols + j
-        // first *= cols;
-        // last = (last + 1) * cols;
-
         return std::array{first, last};
     }
 
@@ -80,31 +61,9 @@ private:
             total_cells *= dim;
         }
 
-
-        // Using old cell_range()
-        // auto [first, last] = cell_range();
-
-        // // Add offset for halos
-        // if (first > 0) {
-        //     first -= cols;
-
-        //     std::cout << "\tHERE 1 comm_rank = " << comm_rank << std::endl;
-        // }
-        // if (last < total_cells) {
-        //     std::cout << "\tHERE 2 comm_rank = " << comm_rank << std::endl;
-        //     last += cols;
-        // }
-
-        // // Number of cells in the grid section that is being read into u and v
-        // auto num_cells = last - first;
-        // auto cell_offset = first * sizeof(val_type);
-        // offset += cell_offset;
-
-
-
-
-
         auto [first, last] = cell_range();
+        first_raw = first;
+        last_raw = last;
 
         // Add offset for halos
         if (first > 0) {
@@ -114,6 +73,10 @@ private:
             last += 1;
         }
 
+        // Store row indices reflecting the size of u and v in each instance
+        first_ind = 1;
+        last_ind = last - first - 1;
+
         // Number of cells in the grid section that is being read into u and v
         auto num_cells = (last - first + 1) * cols;
         auto cell_offset = first * cols * sizeof(val_type);
@@ -122,8 +85,6 @@ private:
         u.resize(num_cells);
         v.resize(num_cells);
 
-        // std::cout << "RESIZED " << num_cells << std::endl;
-
         // Read u
         auto layout_grid = mpl::vector_layout<val_type>(num_cells);
         f.read_at(offset, u.data(), layout_grid);
@@ -131,42 +92,10 @@ private:
 
         // Read v
         f.read_at(offset, v.data(), layout_grid);
-
-
-
-
-
-        // // TEST: print u and v
-        // std::cout << "\n\n\nu:" << std::endl;
-        // int count = 1;
-        // for (auto i : u) {
-        //     std::cout << i << ", ";
-
-        //     if (count % 10 == 0) {
-        //         std::cout << std::endl;
-        //     }
-        //     count += 1;
-        // }
-        // std::cout << "\nEND u (constructor)" << std::endl;
-
-        // std::cout << "\nv:" << std::endl;
-        // count = 1;
-        // for (auto i : v) {
-        //     std::cout << i << ", ";
-
-        //     if (count % 10 == 0) {
-        //         std::cout << std::endl;
-        //     }
-        //     count += 1;
-        // }
-        // std::cout << "\nEND v\n\n" << std::endl;
-
-        // std::cin >> E;
                                         
     }
 
     void exchange_halos(auto &x) {
-        auto [first, last] = cell_range();
 
         auto prev_tag  = mpl::tag_t{0};
         auto next_tag = mpl::tag_t{1};
@@ -174,20 +103,17 @@ private:
         auto halo_layout = mpl::vector_layout<val_type>(cols);
  
         // Exchange halo with previous process
-        if (first > 0) {
+        if (first_raw > 0) {
             // i * cols + j
             auto halo_row = x.data();  // The first row in x
             auto first_row = x.data() + cols; // The second row in x
 
             comm_world.sendrecv(first_row, halo_layout, comm_rank - 1, prev_tag,
                                 halo_row, halo_layout, comm_rank - 1, next_tag);
-
-            // sendrecv(const T &send_data,                         int destination, tag_t send_tag, T &recv_data,                         int source, tag_t recv_tag)
-            // sendrecv(const T *send_data, const layout<T> &sendl, int destination, tag_t send_tag, T *recv_data, const layout<T> &recvl, int source, tag_t recv_tag)
         }
 
         // Exchange halo with next process
-        if (last < rows - 1) {
+        if (last_raw < rows - 1) {
             auto last_row = x.data() + x.size() - 2 * cols; // The second-to-last row in x
             auto halo_row = x.data() + x.size() - cols;  // The last row in x
 
@@ -217,16 +143,13 @@ public:
         f.write_all(c);
         f.write_all(t);
 
-        
-
         // Write u and v
-        auto [first, last] = cell_range();
-        auto num_cells = (last - first + 1) * cols;
-        auto cell_offset = first * cols * sizeof(val_type);
+        auto num_cells = (last_raw - first_raw + 1) * cols;
+        auto cell_offset = first_raw * cols * sizeof(val_type);
         
         // Account for halos
         auto halo_offset = 0;
-        if (first > 0) {
+        if (first_raw > 0) {
             halo_offset += cols;
         }
 
@@ -238,27 +161,12 @@ public:
         f.write_at(header_size + sizeof(val_type) * total_cells + cell_offset, v.data() + halo_offset, layout_grid);
 
     } catch (const mpl::io_failure &e) {
-        std::cerr << "Error: MPL input error, " << e.what() << std::endl;
+        std::cerr << "MPL error: " << e.what() << std::endl;
         std::cerr << "Could not write to file." << std::endl;
         throw;
     }
 
     double energy(val_type E_floor) override {
-
-        // Divide the grid among different threads to divide work
-        auto [first, last] = cell_range();
-
-        // Add offset for halos
-        if (first > 0) {
-            first -= 1;
-        }
-        if (last < rows - 1) {
-            last += 1;
-        }
-
-        // Row indices reflecting the size of u and v in each instance
-        auto first_ind = 1;
-        auto last_ind = last - first - 1;
 
         // energy() algorithm
         E_floor *= ((rows - 2) * (cols - 2));
@@ -266,7 +174,7 @@ public:
         val_type global_E = 0;
 
         // Dynamic energy
-        if (E < E_floor) { // TODO--could be global_E here and below?
+        if (global_E + E < E_floor) {
             for (int i = first_ind; i <= last_ind; i++) {
                 for (int j = 1; j < cols - 1; j++) {
                     E += std::pow(v[i * cols + j], 2) / 2;
@@ -274,9 +182,9 @@ public:
             }
         }
         
-        if (E < E_floor) {
+        if (global_E + E < E_floor) {
             auto first_potential = first_ind;   // This prevents the y-axis loop from overlapping ranges with other processes
-            if (comm_rank == 0) {
+            if (first_raw == 0) {
                 first_potential = 0;
             }
 
@@ -288,7 +196,7 @@ public:
             }
         }
 
-        if (E < E_floor) {
+        if (global_E + E < E_floor) {
             // Potential energy, x axis
             for (int i = first_ind; i <= last_ind; i++) {
                 for (int j = 0; j < cols - 1; j++) {
@@ -305,21 +213,6 @@ public:
 
     void step(double dt) override {
         double L;
-
-        // Divide the grid among different threads to divide work
-        auto [first, last] = cell_range();
-
-        // Add offset for halos
-        if (first > 0) {
-            first -= 1;
-        }
-        if (last < rows - 1) {
-            last += 1;
-        }
-
-        // Row indices reflecting the size of u and v in each instance
-        auto first_ind = 1;
-        auto last_ind = last - first - 1;
 
         for (int i = first_ind; i <= last_ind; i++) {
             for (int j = 1; j < cols - 1; j++) {
@@ -340,20 +233,6 @@ public:
         exchange_halos(u);
 
     }
-
-    // void display() {    // TESTING ONLY
-    //     std::cout << "\nu:" << std::endl;
-    //     int count = 1;
-    //     for (auto i : u) {
-    //         std::cout << i << ", ";
-
-    //         if (count % 10 == 0) {
-    //             std::cout << std::endl;
-    //         }
-    //         count += 1;
-    //     }
-    //     std::cout << "\nEND u" << std::endl;
-    // }
 
 };
 
