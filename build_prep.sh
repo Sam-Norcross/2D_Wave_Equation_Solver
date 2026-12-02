@@ -1,4 +1,5 @@
 # Load modules
+module purge
 module load cmake
 module load gcc/14.1
 
