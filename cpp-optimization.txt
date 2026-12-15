@@ -1,0 +1,76 @@
+Sam Norcross
+CYBER 530
+10-7-26
+
+1. Passing x to laplacian() as a constant reference dramatically decreases the
+runtime of the program from 20 seconds to around 0.2 seconds. I think this
+speedup is so dramatic because x is a large array and copying it takes a long
+time, so passing it as a reference avoids this expensive step.
+
+2. These adjustments bring the runtime down from 13 seconds to 7 seconds. I would
+expect that this speedup isn't as significant because laplacian() is called much
+more frequently than all the other functions that I adjusted, so the speedup is
+less noticeable from these other optimizations.
+
+3. With the loop iteration reversed, the code runs in 3 seconds, which is much
+than the previous speed of 7 seconds. I would assume that the CPU stores the data
+of each array by listing the values by row, rather than by column (in other
+words, for a 3x3 matrix, the data would be contained in a contiguous memory chunk
+as [row1 row2 row3] rather than [column1 column2 column3]). Iterating over the
+rows first allows the CPU to load more of the relevant array values into the
+cache at a time, reducing cache misses and speeding up the execution.
+
+4. Replacing -O3 with -Ofast decreased the runtime from 2.7 seconds to 2.4, which
+is not quite as dramatic as some of the other updates.
+
+5. These updates decrease the runtime from 2.4 seconds to 1 second. Adjusting
+the bounds on each loop reduces the number of iterations the loop makes, which
+naturally will take less time.
+
+6. When using 2 or 4 threads, the total execution time is roughly halved every
+time the number of threads is doubled. Beyond that, the speedup is slowly
+reduced. Beyond 8 threads, I would expect this to be because the login node
+only has 8 cores and thus can't multithread very efficiently. In general, I
+would expect that increasing the number of threads also involves adding a
+certain level of overhead, which makes the halving of the execution time
+decrease.
+
+7. Refactoring the potential energy calculation into one nested loop, followed
+by one single loop, removed ~0.03 seconds from the runtime (when the total
+runtime was 0.2 seconds). Stopping the energy calculation earlier, when
+the energy floor is reached, didn't seem to help very much.
+
+Phase 5 updates:
+    - I spent a significant amount of time trying to find a way to not calculate
+    the energy after every single step. I initially planned on using Newton's
+    method (a rootfinding algorithm) to estimate where the energy would reach
+    the threshold, but I found out that the energy function isn't concave up
+    at the beginning, which would cause Newton's method to overshoot and take
+    longer. I eventually solved this by first having the loop step forward until
+    it reached the point where the energy function became concave up, then
+    applying Newton's method to skip the majority of the energy calculations,
+    and then finishing off the last steps with my original loop. This increased
+    the speed from ~0.13-0.14s to as low as 0.105s.
+    - I tried to only calculate the energy over one quarter of the grid, but
+    this actually slowed the program down by around 0.04s (from ~0.11s to
+    ~0.15s).
+    - I also tried to only calculate step() over one quarter of the grid, but
+    this also slowed the execution time to around 0.28s-0.3s. I would expect that
+    this is because the u and v vectors are not being read in from memory as
+    efficiently, resulting in more cache misses.
+
+8. I was surprised that combining the updates to u and v in step() into the
+same loop made the exectution take much longer. I would expect this is because
+the program experiences more cache misses.
+
+Phase 5 updates:
+    - I was surprised to find that the energy function doesn't fall off,
+    exponentially which significantly complicated some of the optimizations I
+    had planned. I was eventually able to work around this, but it required much
+    more creativity than I had initially expected.
+    - I was very surprised that only calculating the energy over a quarter of the
+    grid made the program run slower, as I expected it to significantly increase
+    speed.
+        - I was also surprised to see similar results with step(), but it seems a
+        little more apparent in step() that the memory might be used less efficiently
+        if only using a quarter of the grid.
